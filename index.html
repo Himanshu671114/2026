@@ -252,81 +252,174 @@ const namesBox = document.getElementById('roseNames');
 function startRose() {
   roseStage.style.display = 'block';
   namesBox.innerHTML = '';
-  // particle seed
+  // cleanup old leaves
+  roseStage.querySelectorAll('div:not(#roseNames)').forEach(e=>{ if(e.id!=='roseNames') e.remove(); });
   let t0 = performance.now();
+
+  // precompute petal layers
+  const layers = [];
+  for (let L=0; L<6; L++) {
+    const count = 5 + L*2;
+    for (let i=0;i<count;i++) {
+      layers.push({ layer:L, i, total:count, phase:Math.random()*Math.PI*2, speed:0.3+Math.random()*0.4 });
+    }
+  }
+
+  function drawPetal(ctx, rx, ry, w, h, color1, color2, angle) {
+    ctx.save();
+    ctx.rotate(angle);
+    const grad = ctx.createLinearGradient(0,-h,0,0);
+    grad.addColorStop(0, color1);
+    grad.addColorStop(1, color2);
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.moveTo(0,0);
+    ctx.bezierCurveTo(-w*0.6, -h*0.3, -w, -h*0.8, 0, -h);
+    ctx.bezierCurveTo(w, -h*0.8, w*0.6, -h*0.3, 0, 0);
+    ctx.closePath();
+    ctx.fill();
+    // highlight edge
+    ctx.strokeStyle = 'rgba(255,120,120,0.35)';
+    ctx.lineWidth = 0.6;
+    ctx.stroke();
+    ctx.restore();
+  }
+
   function frame(now) {
     const dt = (now - t0)/1000;
     rctx.clearRect(0,0,rW,rH);
-    // center glow
     const cx = rW/2, cy = rH/2;
-    const g = rctx.createRadialGradient(cx,cy,0,cx,cy,180);
-    g.addColorStop(0,'rgba(255,40,40,0.35)');
+
+    // volumetric glow
+    const g = rctx.createRadialGradient(cx,cy,0,cx,cy,260);
+    g.addColorStop(0,'rgba(180,20,40,0.45)');
+    g.addColorStop(0.5,'rgba(90,5,15,0.25)');
     g.addColorStop(1,'transparent');
     rctx.fillStyle=g; rctx.fillRect(0,0,rW,rH);
 
-    // grow rose (simple layered petals)
-    const grow = Math.min(1, dt/2.5);
-    const scale = grow;
+    const bloom = Math.min(1, dt/3.0);
+    const sway = Math.sin(dt*0.6)*0.08;
+    const rot = dt*0.12;
+
     rctx.save();
-    rctx.translate(cx, cy);
-    rctx.scale(scale, scale);
+    rctx.translate(cx, cy + 40);
+    rctx.rotate(sway);
+
     // stem
-    rctx.strokeStyle = '#1a4a1a';
-    rctx.lineWidth = 6;
+    rctx.strokeStyle = '#1a2a14';
+    rctx.lineWidth = 8;
     rctx.beginPath();
-    rctx.moveTo(0, 40);
-    rctx.quadraticCurveTo(10, 120, 0, 200);
+    rctx.moveTo(0, 60);
+    rctx.quadraticCurveTo(12 + Math.sin(dt)*4, 160, 4 + Math.sin(dt*0.7)*6, 280);
     rctx.stroke();
-    // petals
-    const petalCount = 8;
-    for (let i=0;i<petalCount;i++) {
-      const ang = (i/petalCount)*Math.PI*2;
+    // leaves on stem
+    for (let i=0;i<3;i++) {
       rctx.save();
-      rctx.rotate(ang);
-      rctx.fillStyle = `rgba(${180+i*8}, 10, 30, 0.9)`;
+      rctx.translate(6, 120 + i*50);
+      rctx.rotate(0.4 + Math.sin(dt+i)*0.05);
+      rctx.fillStyle = '#2a1a14';
       rctx.beginPath();
-      rctx.ellipse(0, -30, 22, 40, 0, 0, Math.PI*2);
+      rctx.ellipse(0,0, 30, 12, 0, 0, Math.PI*2);
       rctx.fill();
       rctx.restore();
     }
+
+    // petals layers (back to front)
+    const sorted = layers.slice().sort((a,b)=> a.layer-b.layer);
+    for (const p of sorted) {
+      const open = Math.min(1, bloom*(1.1 - p.layer*0.12) + p.layer*0.05);
+      if (open <= 0) continue;
+      const baseR = 18 + p.layer*14;
+      const ang = (p.i/p.total)*Math.PI*2 + rot + (p.layer*0.3);
+      const w = 26 + p.layer*6;
+      const h = 38 + p.layer*8;
+      const color1 = `rgba(${150 + p.layer*12}, 8, ${20 + p.layer*4}, ${0.75+open*0.2})`;
+      const color2 = `rgba(${90 + p.layer*8}, 4, 12, 0.95)`;
+      rctx.save();
+      rctx.rotate(ang);
+      rctx.translate(0, -baseR*open);
+      rctx.scale(open, open);
+      // subtle independent movement
+      const wob = Math.sin(dt*p.speed + p.phase)*0.06;
+      rctx.rotate(wob);
+      drawPetal(rctx, 0,0, w, h, color1, color2, 0);
+      rctx.restore();
+    }
+
     // center
-    rctx.fillStyle = '#ff2a2a';
-    rctx.beginPath(); rctx.arc(0,0,14,0,Math.PI*2); rctx.fill();
+    const cg = rctx.createRadialGradient(0,0,0,0,0,16);
+    cg.addColorStop(0,'#ff4d4d');
+    cg.addColorStop(1,'#6a0000');
+    rctx.fillStyle = cg;
+    rctx.beginPath(); rctx.arc(0,0, 12 + bloom*4, 0, Math.PI*2); rctx.fill();
+
+    // particles around petals
+    for (let i=0;i<40;i++) {
+      const a = (dt*0.8 + i*0.37);
+      const rr = 40 + (i%5)*18 + Math.sin(dt+i)*6;
+      const px = Math.cos(a)*rr;
+      const py = Math.sin(a)*rr - 20;
+      rctx.fillStyle = `rgba(255,${80+i%60},${60+i%40},${0.5+0.3*Math.sin(a)})`;
+      rctx.fillRect(px, py, 1.5,1.5);
+    }
+
+    // water droplets (light catch)
+    for (let i=0;i<12;i++) {
+      const a = i*1.1 + dt*0.2;
+      const rr = 30 + (i%4)*22;
+      const dx = Math.cos(a)*rr;
+      const dy = Math.sin(a)*rr - 10;
+      rctx.fillStyle = 'rgba(255,200,200,0.6)';
+      rctx.beginPath(); rctx.arc(dx,dy, 1.6,0,Math.PI*2); rctx.fill();
+    }
+
     rctx.restore();
 
-    // floating particles
-    for (let i=0;i<30;i++) {
-      const a = (now/1000 + i)*0.5;
-      const px = cx + Math.cos(a)* (80 + i*4);
-      const py = cy + Math.sin(a*1.3)* (60 + i*3);
-      rctx.fillStyle = `rgba(255,60,60,${0.4+0.3*Math.sin(a)})`;
-      rctx.fillRect(px, py, 2,2);
-    }
-
     // falling petals
-    if (dt > 2.5) {
-      for (let i=0;i<12;i++) {
-        const p = (now/1000*0.5 + i*0.7) % 1;
-        const px = (i*97 % rW);
-        const py = p*rH;
-        rctx.fillStyle = 'rgba(200,20,40,0.7)';
-        rctx.fillRect(px, py, 4, 3);
-      }
+    for (let i=0;i<16;i++) {
+      const p = (dt*0.35 + i*0.0618) % 1;
+      const px = (i*131 + dt*20) % rW;
+      const py = p*rH;
+      rctx.save();
+      rctx.translate(px, py);
+      rctx.rotate(dt + i);
+      rctx.fillStyle = 'rgba(180,15,30,0.75)';
+      rctx.beginPath();
+      rctx.ellipse(0,0,5,3,0,0,Math.PI*2);
+      rctx.fill();
+      rctx.restore();
     }
 
-    if (dt < 6) requestAnimationFrame(frame);
-    else {
-      // reveal names one by one
+    // leaf unfold + names after bloom complete (dt>3.5)
+    if (dt > 3.5 && namesBox.children.length === 0) {
+      // create leaf element
+      const leaf = document.createElement('div');
+      leaf.style.cssText = 'position:absolute;left:50%;top:55%;width:220px;height:60px;margin-left:-110px;transform-origin:left center;transform:rotateY(0deg);background:linear-gradient(135deg,#2a1a14,#1a0a08);border:1px solid rgba(255,40,40,0.4);border-radius:8px;box-shadow:0 0 30px rgba(255,30,30,0.4);transition:transform 1.6s ease;opacity:0.95;';
+      roseStage.appendChild(leaf);
+      setTimeout(()=>{ leaf.style.transform = 'rotateY(-75deg) translateX(-40px)'; }, 200);
+
       names.forEach((n, idx) => {
         setTimeout(() => {
           const d = document.createElement('div');
           d.textContent = n;
-          d.style.cssText = 'opacity:0;transform:translateY(12px);color:#ff6b6b;text-shadow:0 0 14px #ff2a2a;font-size:clamp(18px,3vw,28px);letter-spacing:3px;transition:all .8s ease;';
+          d.style.cssText = 'opacity:0;transform:translateY(14px);color:#ffe6e6;text-shadow:0 0 16px #ff2a2a,0 0 6px #fff;font-size:clamp(16px,2.6vw,24px);letter-spacing:3px;transition:all .9s ease;margin:4px 0;';
           namesBox.appendChild(d);
           requestAnimationFrame(()=>{ d.style.opacity='1'; d.style.transform='translateY(0)'; });
-        }, idx*700);
+          // particle burst
+          for (let k=0;k<8;k++){
+            const sp = document.createElement('span');
+            sp.style.cssText = `position:absolute;left:50%;top:70%;width:3px;height:3px;background:#ff4d4d;border-radius:50%;pointer-events:none;transform:translate(-50%,-50%);`;
+            roseStage.appendChild(sp);
+            const ang = Math.random()*Math.PI*2;
+            const dist = 40+Math.random()*60;
+            sp.animate([{transform:'translate(-50%,-50%)',opacity:1},{transform:`translate(calc(-50% + ${Math.cos(ang)*dist}px), calc(-50% + ${Math.sin(ang)*dist}px))`,opacity:0}],{duration:900,fill:'forwards'});
+            setTimeout(()=>sp.remove(),950);
+          }
+        }, 900 + idx*700);
       });
     }
+
+    if (dt < 12) requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
 }
