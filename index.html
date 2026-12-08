@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Year-End Appreciation</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { height: 100%; overflow: hidden; background: #050204; }
+body { font-family: 'Courier New', monospace; color: #fff; }
+
+#stage {
+  position: fixed; inset: 0;
+  background: radial-gradient(ellipse at center, #1a0408 0%, #050204 70%);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  overflow: hidden;
+}
+
+/* layered bg */
+.layer { position: absolute; inset: 0; pointer-events: none; }
+#stars { z-index: 1; }
+#particles { z-index: 2; }
+#hearts { z-index: 3; }
+#scanlines { z-index: 8; mix-blend-mode: overlay; opacity: 0.35; }
+#grain { z-index: 9; mix-blend-mode: overlay; opacity: 0.25; }
+#vignette { z-index: 10; background: radial-gradient(ellipse at center, transparent 40%, rgba(0,0,0,0.85) 100%); }
+
+canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+.message {
+  position: relative; z-index: 5;
+  text-align: center;
+  display: flex; flex-direction: column; align-items: center; gap: 18px;
+}
+
+.line {
+  font-weight: 900; letter-spacing: 4px;
+  text-transform: uppercase;
+  opacity: 0;
+  will-change: transform, opacity, filter;
+}
+
+.line1 { font-size: clamp(26px, 5vw, 60px); color: #ff2a2a; text-shadow: 0 0 20px #ff0000, 0 0 40px #8b0000; }
+.line2 { font-size: clamp(60px, 14vw, 180px); color: #ff1a1a; text-shadow: 0 0 30px #ff0000, 0 0 80px #8b0000, 0 0 120px #4a0000; position: relative; }
+.line3 { font-size: clamp(18px, 3.2vw, 40px); color: #ff4d4d; text-shadow: 0 0 16px #ff2a2a; }
+
+.energy-pulse {
+  position: absolute; inset: -20%; border-radius: 50%;
+  background: radial-gradient(circle, rgba(255,30,30,0.5) 0%, rgba(139,0,0,0.2) 40%, transparent 70%);
+  filter: blur(20px); opacity: 0; z-index: -1;
+  animation: pulseExpand 2.4s ease-in-out infinite;
+}
+
+@keyframes pulseExpand {
+  0%,100% { transform: scale(0.9); opacity: 0.5; }
+  50% { transform: scale(1.15); opacity: 0.9; }
+}
+
+/* line1 glitch */
+.line1 .char { display: inline-block; position: relative; }
+.line1.glitch .char { animation: charIn 0.6s steps(2) forwards; }
+@keyframes charIn {
+  0% { opacity: 0; transform: translate(var(--rx), var(--ry)) scale(1.4); filter: blur(6px); text-shadow: 4px 0 #ff0000, -4px 0 #8b0000; }
+  40% { opacity: 0.6; transform: translate(2px,-2px) scale(1.1); text-shadow: 2px 0 #ff0000, -2px 0 #8b0000; }
+  100% { opacity: 1; transform: translate(0,0) scale(1); filter: blur(0); text-shadow: 0 0 20px #ff0000, 0 0 40px #8b0000; }
+}
+
+.line1.rgb::before, .line1.rgb::after {
+  content: attr(data-text); position: absolute; left: 0; top: 0; width: 100%;
+  opacity: 0.6; pointer-events: none;
+}
+.line1.rgb::before { color: #ff0000; transform: translate(-3px,0); mix-blend-mode: screen; }
+.line1.rgb::after { color: #8b0000; transform: translate(3px,0); mix-blend-mode: screen; }
+
+/* line2 scale bounce */
+.line2.bounce { animation: scaleBounce 1.2s cubic-bezier(.2,1.4,.4,1) forwards; }
+@keyframes scaleBounce {
+  0% { opacity: 0; transform: scale(0.2); filter: blur(10px); }
+  60% { opacity: 1; transform: scale(1.15); filter: blur(0); }
+  80% { transform: scale(0.95); }
+  100% { transform: scale(1); }
+}
+.line2.glow { animation: glowPulse 2s ease-in-out infinite; }
+@keyframes glowPulse {
+  0%,100% { text-shadow: 0 0 30px #ff0000, 0 0 80px #8b0000, 0 0 120px #4a0000; }
+  50% { text-shadow: 0 0 50px #ff2a2a, 0 0 120px #ff0000, 0 0 180px #8b0000; }
+}
+
+/* line3 reveal */
+.line3 .char { display: inline-block; opacity: 0; filter: blur(8px); }
+.line3.reveal .char { animation: revealChar 0.5s ease forwards; }
+@keyframes revealChar {
+  to { opacity: 1; filter: blur(0); transform: translateY(0); }
+}
+.line3.sweep::after {
+  content: ''; position: absolute; top: 0; left: -100%; width: 60%; height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255,80,80,0.6), transparent);
+  animation: sweep 2.2s ease 0.5s forwards;
+}
+@keyframes sweep { to { left: 140%; } }
+.line3.float { animation: floaty 3s ease-in-out infinite; }
+@keyframes floaty {
+  0%,100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+
+.extra {
+  font-size: clamp(14px, 2vw, 22px); letter-spacing: 6px; color: #ff6b6b;
+  text-shadow: 0 0 12px #ff2a2a; opacity: 0; margin-top: 24px;
+  animation: fadeUp 1.6s ease forwards;
+}
+@keyframes fadeUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+
+.replay {
+  position: fixed; bottom: 24px; right: 24px; z-index: 20;
+  background: rgba(139,0,0,0.3); border: 1px solid #ff2a2a; color: #ff6b6b;
+  padding: 10px 18px; font-family: inherit; font-size: 12px; letter-spacing: 2px;
+  cursor: pointer; border-radius: 4px; backdrop-filter: blur(4px);
+  transition: all .2s;
+}
+.replay:hover { background: rgba(255,30,30,0.4); color: #fff; box-shadow: 0 0 20px #ff0000; }
+
+.corner {
+  position: fixed; width: 60px; height: 60px; z-index: 6; pointer-events: none;
+  border: 1px solid rgba(255,40,40,0.4);
+}
+.corner.tl { top: 18px; left: 18px; border-right: none; border-bottom: none; }
+.corner.tr { top: 18px; right: 18px; border-left: none; border-bottom: none; }
+.corner.bl { bottom: 18px; left: 18px; border-right: none; border-top: none; }
+.corner.br { bottom: 18px; right: 18px; border-left: none; border-top: none; }
+.corner::after { content: ''; position: absolute; inset: 6px; border: 1px solid rgba(255,40,40,0.15); }
+
+@media (max-width: 600px) {
+  .line { letter-spacing: 2px; }
+  .corner { width: 36px; height: 36px; }
+}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div class="layer"><canvas id="stars"></canvas></div>
+  <div class="layer"><canvas id="particles"></canvas></div>
+  <div class="layer"><canvas id="hearts"></canvas></div>
+  <div class="layer" id="scanlines"></div>
+  <div class="layer" id="grain"></div>
+  <div class="layer" id="vignette"></div>
+
+  <div class="corner tl"></div>
+  <div class="corner tr"></div>
+  <div class="corner bl"></div>
+  <div class="corner br"></div>
+
+  <div class="message" id="msg">
+    <div class="line line1" id="l1" data-text="I LOVE Y'ALL"></div>
+    <div class="line line2" id="l2">
+      <div class="energy-pulse" id="pulse"></div>
+      GUYS
+    </div>
+    <div class="line line3" id="l3"></div>
+    <div class="extra" id="extra" style="opacity:0">EVERY MOMENT. EVERY MEMORY. ALL OF YOU.</div>
+  </div>
+</div>
+<button class="replay" id="replay">↺ REPLAY</button>
+
+<script>
+const l1 = document.getElementById('l1');
+const l2 = document.getElementById('l2');
+const l3 = document.getElementById('l3');
+const extra = document.getElementById('extra');
+const pulse = document.getElementById('pulse');
+
+function splitChars(el, text) {
+  el.innerHTML = '';
+  for (const c of text) {
+    const s = document.createElement('span');
+    s.className = 'char';
+    s.textContent = c === ' ' ? '\u00A0' : c;
+    if (el.id === 'l1') {
+      s.style.setProperty('--rx', (Math.random()*40-20)+'px');
+      s.style.setProperty('--ry', (Math.random()*40-20)+'px');
+      s.style.animationDelay = (Math.random()*0.4)+'s';
+    } else {
+      s.style.animationDelay = (text.indexOf(c)*0.06)+'s';
+      s.style.transform = 'translateY(10px)';
+    }
+    el.appendChild(s);
+  }
+}
+
+splitChars(l1, "I LOVE Y'ALL");
+splitChars(l3, "THANK YOU FOR THIS YEAR");
+
+function run() {
+  // reset
+  l1.className = 'line line1';
+  l2.className = 'line line2';
+  l3.className = 'line line3';
+  extra.style.opacity = '0';
+  extra.style.animation = 'none';
+  pulse.style.opacity = '0';
+  void l1.offsetWidth;
+
+  // stage 1
+  setTimeout(() => {
+    l1.classList.add('glitch','rgb');
+    l1.style.opacity = '1';
+  }, 200);
+
+  // stage 2
+  setTimeout(() => {
+    l2.classList.add('bounce');
+    l2.style.opacity = '1';
+    pulse.style.opacity = '1';
+  }, 1400);
+  setTimeout(() => { l2.classList.add('glow'); }, 2600);
+
+  // stage 3
+  setTimeout(() => {
+    l3.classList.add('reveal');
+    l3.style.opacity = '1';
+  }, 2600);
+  setTimeout(() => { l3.classList.add('sweep'); }, 3000);
+  setTimeout(() => { l3.classList.add('float'); }, 4200);
+
+  // extra
+  setTimeout(() => {
+    extra.style.animation = '';
+    extra.style.opacity = '1';
+    extra.classList.add('fadeUp');
+  }, 5200);
+}
+
+run();
+document.getElementById('replay').addEventListener('click', run);
+
+// ---- Canvas animations ----
+function setupCanvas(id) {
+  const c = document.getElementById(id);
+  const ctx = c.getContext('2d');
+  let w, h;
+  function resize() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    w = c.clientWidth; h = c.clientHeight;
+    c.width = w*dpr; c.height = h*dpr;
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+  return { c, ctx, get w(){return w;}, get h(){return h;} };
+}
+
+// Stars
+const S = setupCanvas('stars');
+const stars = [];
+for (let i=0;i<120;i++) stars.push({
+  x: Math.random(), y: Math.random(),
+  s: Math.random()*2+0.5, tw: Math.random()*Math.PI*2,
+  speed: Math.random()*0.0003+0.0001
+});
+function drawStars(t) {
+  const {ctx,w,h} = S;
+  ctx.clearRect(0,0,w,h);
+  for (const s of stars) {
+    s.tw += 0.02;
+    const a = 0.4 + 0.6*Math.abs(Math.sin(s.tw));
+    // pixelated star
+    const px = Math.floor(s.x*w/3)*3;
+    const py = Math.floor(s.y*h/3)*3;
+    ctx.fillStyle = `rgba(255,${80+Math.floor(Math.random()*60)},${80+Math.floor(Math.random()*40)},${a})`;
+    ctx.fillRect(px,py,s.s*2,s.s*2);
+  }
+  requestAnimationFrame(drawStars);
+}
+requestAnimationFrame(drawStars);
+
+// Particles
+const P = setupCanvas('particles');
+const parts = [];
+for (let i=0;i<80;i++) parts.push({
+  x: Math.random()*1, y: Math.random()*1,
+  vx: (Math.random()-0.5)*0.0004, vy: (Math.random()-0.5)*0.0004 - 0.0002,
+  life: Math.random(), size: Math.random()*2+1, hue: Math.random()*30
+});
+function drawParts(t) {
+  const {ctx,w,h} = P;
+  ctx.clearRect(0,0,w,h);
+  for (const p of parts) {
+    p.x += p.vx; p.y += p.vy; p.life -= 0.003;
+    if (p.life<=0 || p.x<0||p.x>1||p.y<0||p.y>1) {
+      p.x=Math.random(); p.y=Math.random(); p.life=1;
+      p.vx=(Math.random()-0.5)*0.0004; p.vy=(Math.random()-0.5)*0.0004-0.0002;
+    }
+    const a = Math.max(0,p.life);
+    ctx.fillStyle = `rgba(255,${60+p.hue},${20+p.hue*0.5},${a*0.7})`;
+    ctx.fillRect(Math.floor(p.x*w), Math.floor(p.y*h), p.size, p.size);
+    // trail
+    ctx.fillStyle = `rgba(139,0,0,${a*0.3})`;
+    ctx.fillRect(Math.floor(p.x*w)-1, Math.floor(p.y*h)-1, p.size+2, p.size+2);
+  }
+  requestAnimationFrame(drawParts);
+}
+requestAnimationFrame(drawParts);
+
+// Hearts
+const H = setupCanvas('hearts');
+const hearts = [];
+for (let i=0;i<25;i++) hearts.push({
+  x: Math.random(), y: Math.random()*1.2+0.2,
+  speed: Math.random()*0.001+0.0005, size: Math.random()*4+3,
+  phase: Math.random()*Math.PI*2, alpha: Math.random()*0.5+0.3
+});
+function drawHeart(ctx,x,y,s) {
+  ctx.beginPath();
+  ctx.moveTo(x,y);
+  ctx.bezierCurveTo(x,y-s*0.3, x-s*0.5,y-s*0.9, x-s,y-s*0.9);
+  ctx.bezierCurveTo(x-s*1.6,y-s*0.9, x-s*1.6,y, x-s*1.6,y+s*0.5);
+  ctx.bezierCurveTo(x-s*1.6,y+s*1.3, x,y+s*2, x,y+s*2.4);
+  ctx.bezierCurveTo(x,y+s*2, x+s*1.6,y+s*1.3, x+s*1.6,y+s*0.5);
+  ctx.bezierCurveTo(x+s*1.6,y, x+s*1.6,y-s*0.9, x+s,y-s*0.9);
+  ctx.bezierCurveTo(x+s*0.5,y-s*0.9, x,y-s*0.3, x,y);
+  ctx.closePath();
+}
+function drawHearts(t) {
+  const {ctx,w,h} = H;
+  ctx.clearRect(0,0,w,h);
+  for (const hr of hearts) {
+    hr.y -= hr.speed; hr.phase += 0.03;
+    if (hr.y < -0.1) { hr.y = 1.1; hr.x = Math.random(); }
+    const x = hr.x*w + Math.sin(hr.phase)*12;
+    const y = hr.y*h;
+    const a = hr.alpha*(0.6+0.4*Math.sin(hr.phase));
+    // pixelate
+    ctx.save();
+    ctx.translate(Math.floor(x/2)*2, Math.floor(y/2)*2);
+    ctx.scale(0.5,0.5);
+    drawHeart(ctx,0,0,hr.size*2);
+    ctx.fillStyle = `rgba(220,20,40,${a})`;
+    ctx.fill();
+    ctx.restore();
+    // glow
+    ctx.fillStyle = `rgba(255,40,40,${a*0.15})`;
+    ctx.fillRect(Math.floor(x)-4, Math.floor(y)-4, 8, 8);
+  }
+  requestAnimationFrame(drawHearts);
+}
+requestAnimationFrame(drawHearts);
+
+// Scanlines + grain via CSS-ish canvas
+const scan = document.getElementById('scanlines');
+scan.style.background = 'repeating-linear-gradient(0deg, rgba(0,0,0,0.15) 0px, rgba(0,0,0,0.15) 1px, transparent 1px, transparent 3px)';
+const grain = document.getElementById('grain');
+const G = setupCanvas('grain');
+let grainFrame = 0;
+function drawGrain() {
+  const {ctx,w,h} = G;
+  const img = ctx.createImageData(w,h);
+  for (let i=0;i<img.data.length;i+=4) {
+    const v = Math.random()*60;
+    img.data[i]=v; img.data[i+1]=v*0.3; img.data[i+2]=v*0.3; img.data[i+3]=18;
+  }
+  ctx.putImageData(img,0,0);
+  grainFrame++;
+  if (grainFrame%2===0) requestAnimationFrame(drawGrain); else setTimeout(drawGrain,33);
+}
+drawGrain();
+
+// Occasional glitch distort
+setInterval(() => {
+  const stage = document.getElementById('stage');
+  stage.style.transform = `translate(${(Math.random()-0.5)*4}px, ${(Math.random()-0.5)*4}px)`;
+  setTimeout(()=> stage.style.transform='translate(0,0)', 80);
+}, 3200);
+</script>
+</body>
+</html>
