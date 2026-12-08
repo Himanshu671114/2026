@@ -159,6 +159,11 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
     <div class="line line3" id="l3"></div>
     <div class="extra" id="extra" style="opacity:0">EVERY MOMENT. EVERY MEMORY. ALL OF YOU.</div>
   </div>
+
+  <div id="roseStage" style="position:fixed;inset:0;z-index:6;display:none;pointer-events:none;">
+    <canvas id="roseCanvas"></canvas>
+    <div id="roseNames" style="position:absolute;bottom:8%;left:50%;transform:translateX(-50%);text-align:center;display:flex;flex-direction:column;gap:10px;"></div>
+  </div>
 </div>
 <button class="replay" id="replay">↺ REPLAY</button>
 
@@ -232,6 +237,107 @@ function run() {
 
 run();
 document.getElementById('replay').addEventListener('click', run);
+
+// ---- Rose sequence ----
+const roseStage = document.getElementById('roseStage');
+const roseCanvas = document.getElementById('roseCanvas');
+const rctx = roseCanvas.getContext('2d');
+let rW, rH;
+function rresize(){ rW=roseCanvas.width=window.innerWidth; rH=roseCanvas.height=window.innerHeight; }
+window.addEventListener('resize', rresize); rresize();
+
+const names = ["Markus Uchiha","Shaurya Kirk","Shashwath Buzz","Jerosh James"];
+const namesBox = document.getElementById('roseNames');
+
+function startRose() {
+  roseStage.style.display = 'block';
+  namesBox.innerHTML = '';
+  // particle seed
+  let t0 = performance.now();
+  function frame(now) {
+    const dt = (now - t0)/1000;
+    rctx.clearRect(0,0,rW,rH);
+    // center glow
+    const cx = rW/2, cy = rH/2;
+    const g = rctx.createRadialGradient(cx,cy,0,cx,cy,180);
+    g.addColorStop(0,'rgba(255,40,40,0.35)');
+    g.addColorStop(1,'transparent');
+    rctx.fillStyle=g; rctx.fillRect(0,0,rW,rH);
+
+    // grow rose (simple layered petals)
+    const grow = Math.min(1, dt/2.5);
+    const scale = grow;
+    rctx.save();
+    rctx.translate(cx, cy);
+    rctx.scale(scale, scale);
+    // stem
+    rctx.strokeStyle = '#1a4a1a';
+    rctx.lineWidth = 6;
+    rctx.beginPath();
+    rctx.moveTo(0, 40);
+    rctx.quadraticCurveTo(10, 120, 0, 200);
+    rctx.stroke();
+    // petals
+    const petalCount = 8;
+    for (let i=0;i<petalCount;i++) {
+      const ang = (i/petalCount)*Math.PI*2;
+      rctx.save();
+      rctx.rotate(ang);
+      rctx.fillStyle = `rgba(${180+i*8}, 10, 30, 0.9)`;
+      rctx.beginPath();
+      rctx.ellipse(0, -30, 22, 40, 0, 0, Math.PI*2);
+      rctx.fill();
+      rctx.restore();
+    }
+    // center
+    rctx.fillStyle = '#ff2a2a';
+    rctx.beginPath(); rctx.arc(0,0,14,0,Math.PI*2); rctx.fill();
+    rctx.restore();
+
+    // floating particles
+    for (let i=0;i<30;i++) {
+      const a = (now/1000 + i)*0.5;
+      const px = cx + Math.cos(a)* (80 + i*4);
+      const py = cy + Math.sin(a*1.3)* (60 + i*3);
+      rctx.fillStyle = `rgba(255,60,60,${0.4+0.3*Math.sin(a)})`;
+      rctx.fillRect(px, py, 2,2);
+    }
+
+    // falling petals
+    if (dt > 2.5) {
+      for (let i=0;i<12;i++) {
+        const p = (now/1000*0.5 + i*0.7) % 1;
+        const px = (i*97 % rW);
+        const py = p*rH;
+        rctx.fillStyle = 'rgba(200,20,40,0.7)';
+        rctx.fillRect(px, py, 4, 3);
+      }
+    }
+
+    if (dt < 6) requestAnimationFrame(frame);
+    else {
+      // reveal names one by one
+      names.forEach((n, idx) => {
+        setTimeout(() => {
+          const d = document.createElement('div');
+          d.textContent = n;
+          d.style.cssText = 'opacity:0;transform:translateY(12px);color:#ff6b6b;text-shadow:0 0 14px #ff2a2a;font-size:clamp(18px,3vw,28px);letter-spacing:3px;transition:all .8s ease;';
+          namesBox.appendChild(d);
+          requestAnimationFrame(()=>{ d.style.opacity='1'; d.style.transform='translateY(0)'; });
+        }, idx*700);
+      });
+    }
+  }
+  requestAnimationFrame(frame);
+}
+
+// trigger rose after main sequence (~7.5s)
+setTimeout(startRose, 7500);
+// replay includes rose: hook replay
+document.getElementById('replay').addEventListener('click', () => {
+  roseStage.style.display = 'none';
+  setTimeout(startRose, 7500);
+});
 
 // ---- Canvas animations ----
 function setupCanvas(id) {
